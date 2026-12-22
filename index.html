@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Audio Studio</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #101114;
+  color: white;
+  padding: 18px;
+}
+textarea, input, button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 9px;
+  border: 1px solid #444;
+  background: #202228;
+  color: white;
+}
+button { background: #6855db; border: 0; }
+.card {
+  background: #202228;
+  padding: 14px;
+  margin-top: 12px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+</style>
+</head>
+<body>
+<h2>LONG AUDIO STUDIO</h2>
+<p>Script Splitter</p>
+
+<textarea id="script" rows="10"
+placeholder="Paste script panjang kamu..."></textarea>
+
+<label>Jumlah karakter per bagian</label>
+<input id="limit" type="number" value="5000" min="100">
+
+<button onclick="splitScript()">Split Script</button>
+
+<div id="result"></div>
+
+<script>
+function splitScript() {
+  const text = document.getElementById("script").value.trim();
+  const limit = Math.max(100, Number(document.getElementById("limit").value));
+  const result = document.getElementById("result");
+
+  result.innerHTML = "";
+
+  if (!text) {
+    result.textContent = "Masukkan script terlebih dahulu.";
+    return;
+  }
+
+  const sentences = text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) || [text];
+  let chunks = [];
+  let current = "";
+
+  for (const sentence of sentences) {
+    const s = sentence.trim();
+
+    if (s.length > limit) {
+      if (current) chunks.push(current);
+      current = "";
+
+      let remaining = s;
+      while (remaining.length > limit) {
+        let cut = remaining.lastIndexOf(" ", limit);
+        if (cut < 1) cut = limit;
+        chunks.push(remaining.slice(0, cut).trim());
+        remaining = remaining.slice(cut).trim();
+      }
+      current = remaining;
+      continue;
+    }
+
+    if ((current + " " + s).trim().length > limit) {
+      if (current) chunks.push(current);
+      current = s;
+    } else {
+      current = (current + " " + s).trim();
+    }
+  }
+
+  if (current) chunks.push(current);
+
+  chunks.forEach((chunk, i) => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const title = document.createElement("strong");
+    title.textContent = `Bagian ${i + 1} (${chunk.length} karakter)`;
+
+    const content = document.createElement("p");
+    content.textContent = chunk;
+
+    const copy = document.createElement("button");
+    copy.textContent = "Copy bagian ini";
+    copy.onclick = async () => {
+      await navigator.clipboard.writeText(chunk);
+      copy.textContent = "Tersalin!";
+    };
+
+    card.append(title, content, copy);
+    result.appendChild(card);
+  });
+
+  const info = document.createElement("p");
+  info.textContent = `Total: ${chunks.length} bagian`;
+  result.prepend(info);
+}
+</script>
+</body>
+</html>
