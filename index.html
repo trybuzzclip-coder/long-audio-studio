@@ -1,0 +1,330 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Long Audio Studio</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  background: #101114;
+  color: #fff;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 720px;
+  margin: auto;
+}
+
+.header {
+  padding: 20px;
+  background: linear-gradient(135deg,#4936a7,#22234c);
+  border-radius: 16px;
+  margin-bottom: 18px;
+}
+
+.header h1 { margin: 0 0 8px; }
+
+.card {
+  background: #1c1e25;
+  padding: 16px;
+  border-radius: 13px;
+  margin-bottom: 15px;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+  color: #bbb;
+  font-size: 13px;
+}
+
+textarea, input, select {
+  width: 100%;
+  background: #292c35;
+  color: white;
+  border: 1px solid #3b3e48;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 14px;
+}
+
+textarea { resize: vertical; }
+
+button {
+  border: none;
+  border-radius: 9px;
+  padding: 13px;
+  color: white;
+  background: #7358e8;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.primary {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.secondary {
+  background: #343744;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.row button { flex: 1; }
+
+.chunk {
+  background: #292c35;
+  border: 1px solid #3d4050;
+  border-radius: 10px;
+  padding: 13px;
+  margin-top: 10px;
+}
+
+.chunk p {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.muted {
+  color: #999;
+  font-size: 12px;
+}
+
+.progress {
+  height: 9px;
+  background: #333;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.bar {
+  height: 100%;
+  width: 0%;
+  background: #8b75ff;
+}
+
+#status { margin-top: 10px; }
+
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>🎙️ Long Audio Studio</h1>
+  <p>Long Script → Multiple Audio → One MP3</p>
+  <span class="muted">Version 2.0</span>
+</div>
+
+<div class="card">
+  <h3>📝 Script Editor</h3>
+
+  <textarea id="script" rows="10"
+    placeholder="Paste script panjang kamu di sini..."></textarea>
+
+  <p class="muted" id="counter">0 karakter</p>
+
+  <label>Maximum karakter per bagian</label>
+  <input id="limit" type="number" value="5000"
+    min="100" max="10000">
+
+  <button class="primary" onclick="splitScript()">
+    ✂️ Split Script Otomatis
+  </button>
+</div>
+
+<div class="card">
+  <h3>🎧 Voice Settings</h3>
+
+  <label>Voice ID</label>
+  <input id="voice" placeholder="Masukkan Voice ID yang diizinkan">
+
+  <label>Model</label>
+  <select id="model">
+    <option value="eleven_multilingual_v2">
+      Multilingual v2
+    </option>
+    <option value="eleven_turbo_v2_5">
+      Turbo v2.5
+    </option>
+  </select>
+
+  <p class="muted">
+    Pengaturan ini disiapkan untuk backend resmi.
+    Belum mengirim request ke ElevenLabs.
+  </p>
+</div>
+
+<div class="card">
+  <h3>⚙️ Audio Generator</h3>
+
+  <div class="row">
+    <button class="secondary" onclick="showChunks()">
+      Lihat Bagian
+    </button>
+    <button class="secondary" onclick="resetAll()">
+      Reset
+    </button>
+  </div>
+
+  <div class="progress">
+    <div class="bar" id="bar"></div>
+  </div>
+
+  <p id="status" class="muted">
+    Menunggu script...
+  </p>
+</div>
+
+<div class="card">
+  <h3>📦 Script Chunks</h3>
+  <div id="chunks">
+    <p class="muted">Belum ada bagian script.</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+let parts = [];
+
+const script = document.getElementById("script");
+const counter = document.getElementById("counter");
+
+script.addEventListener("input", () => {
+  counter.textContent =
+    script.value.length.toLocaleString("id-ID") + " karakter";
+});
+
+function splitScript() {
+  const text = script.value.trim();
+  const limit = Number(document.getElementById("limit").value);
+
+  if (!text) {
+    alert("Masukkan script terlebih dahulu!");
+    return;
+  }
+
+  if (!Number.isInteger(limit) || limit < 100 || limit > 10000) {
+    alert("Masukkan batas antara 100 dan 10.000 karakter.");
+    return;
+  }
+
+  const sentences =
+    text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) || [text];
+
+  parts = [];
+  let current = "";
+
+  for (const sentence of sentences) {
+    const s = sentence.trim();
+
+    if (s.length > limit) {
+      if (current) parts.push(current);
+      current = "";
+
+      let remaining = s;
+
+      while (remaining.length > limit) {
+        let cut = remaining.lastIndexOf(" ", limit);
+        if (cut < 1) cut = limit;
+
+        parts.push(remaining.slice(0, cut).trim());
+        remaining = remaining.slice(cut).trim();
+      }
+
+      current = remaining;
+      continue;
+    }
+
+    if ((current + " " + s).trim().length > limit) {
+      if (current) parts.push(current);
+      current = s;
+    } else {
+      current = (current + " " + s).trim();
+    }
+  }
+
+  if (current) parts.push(current);
+
+  showChunks();
+
+  document.getElementById("status").textContent =
+    "Berhasil membagi script menjadi " + parts.length + " bagian.";
+}
+
+function showChunks() {
+  const container = document.getElementById("chunks");
+  container.innerHTML = "";
+
+  if (!parts.length) {
+    container.textContent = "Belum ada bagian script.";
+    return;
+  }
+
+  parts.forEach((part, index) => {
+    const card = document.createElement("div");
+    card.className = "chunk";
+
+    const title = document.createElement("strong");
+    title.textContent =
+      "Bagian " + (index + 1) + " · " +
+      part.length + " karakter";
+
+    const content = document.createElement("p");
+    content.textContent = part;
+
+    const copy = document.createElement("button");
+    copy.className = "secondary";
+    copy.textContent = "Copy";
+
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(part);
+        copy.textContent = "Tersalin!";
+      } catch {
+        copy.textContent = "Gagal menyalin";
+      }
+    };
+
+    card.append(title, content, copy);
+    container.appendChild(card);
+  });
+}
+
+function resetAll() {
+  if (!confirm("Hapus semua script dan bagian?")) return;
+
+  script.value = "";
+  parts = [];
+  counter.textContent = "0 karakter";
+  showChunks();
+
+  document.getElementById("bar").style.width = "0%";
+  document.getElementById("status").textContent =
+    "Menunggu script...";
+}
+</script>
+
+</body>
+</html>
